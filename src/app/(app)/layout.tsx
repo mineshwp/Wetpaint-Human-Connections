@@ -43,7 +43,22 @@ export default async function AppLayout({
       .is("accepted_at", null),
   ])
   const employeeId: string | null = me?.employee_id ?? null
-  const role = await getRealUserRole(supabase, user.id)
+
+  // Everything else depends only on `me`, so fetch it together (the shell used
+  // to wait on these one after another, each a round trip to the database).
+  // Badges follow the signed-in person, not the "viewed as" one.
+  const [role, emp, unreadFeedback] = await Promise.all([
+    getRealUserRole(supabase, user.id, me ?? null),
+    employeeId
+      ? supabase
+          .from("employees")
+          .select("first_name, last_name, avatar_initials")
+          .eq("id", employeeId)
+          .single()
+          .then((r) => r.data)
+      : Promise.resolve(null),
+    employeeId ? countUnreadFeedback(employeeId) : Promise.resolve(0),
+  ])
   const impersonating = role === "hr" ? viewCookies : null
   const effectiveRole = impersonating ? impersonating.role : role
   const effectiveEmployeeId = impersonating ? impersonating.employeeId : employeeId
@@ -51,23 +66,12 @@ export default async function AppLayout({
   let userName = user.email ?? "User"
   let userInitials = "U"
 
-  if (employeeId) {
-    const { data: emp } = await supabase
-      .from("employees")
-      .select("first_name, last_name, avatar_initials")
-      .eq("id", employeeId)
-      .single()
-
-    if (emp) {
-      userName = `${emp.first_name} ${emp.last_name}`
-      userInitials =
-        emp.avatar_initials ??
-        `${emp.first_name[0] ?? ""}${emp.last_name[0] ?? ""}`.toUpperCase()
-    }
+  if (emp) {
+    userName = `${emp.first_name} ${emp.last_name}`
+    userInitials =
+      emp.avatar_initials ??
+      `${emp.first_name[0] ?? ""}${emp.last_name[0] ?? ""}`.toUpperCase()
   }
-
-  // Badges follow the signed-in person, not the "viewed as" one.
-  const unreadFeedback = employeeId ? await countUnreadFeedback(employeeId) : 0
 
   const roleBadge = role ? ROLE_LABELS[role] : "User"
   const sidebarRoleBadge = effectiveRole ? ROLE_LABELS[effectiveRole] : "User"

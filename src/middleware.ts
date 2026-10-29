@@ -24,7 +24,13 @@ export async function middleware(request: NextRequest) {
     }
   )
 
-  const { data: { user } } = await supabase.auth.getUser()
+  // getClaims verifies the JWT signature locally (cached public keys) and still
+  // refreshes an expired session, so this gate costs no network trip to Supabase
+  // from the edge. Pages and API routes re-check with getUser() before touching
+  // data. (Projects on a legacy symmetric secret fall back to getUser here.)
+  const { data: claimsData } = await supabase.auth.getClaims()
+  const claims = claimsData?.claims
+  const user = claims ? { email: typeof claims.email === 'string' ? claims.email : '' } : null
 
   const { pathname } = request.nextUrl
 

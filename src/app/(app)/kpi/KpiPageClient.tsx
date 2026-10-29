@@ -3051,31 +3051,28 @@ export function KpiPageClient({ isHR, currentEmployeeId, isManager = false }: { 
       if (settData?.current_period) setCurrentPeriod(settData.current_period)
 
       if (revs.length > 0) {
-        const [scoreResults, tplResults, fcResults] = await Promise.all([
-          Promise.all(revs.map(r =>
-            fetch(`/api/kpi/reviews/${r.id}/scores`)
-              .then(res => res.ok ? res.json() : [])
-              .then((data: Score[]) => ({ id: r.id, data }))
-          )),
-          Promise.all(revs.map(r =>
-            fetch(`/api/kpi/reviews/${r.id}/template`)
-              .then(res => res.ok ? res.json() : [])
-              .then((data: TemplateSection[]) => ({ id: r.id, data }))
-          )),
-          Promise.all(revs.map(r =>
-            fetch(`/api/kpi/reviews/${r.id}/final-comments`)
-              .then(res => res.ok ? res.json() : [])
-              .then((data: FinalComment[]) => ({ id: r.id, data }))
-          )),
-        ])
+        // One request per chunk of reviews (not three per review), so the page
+        // opens with a handful of round trips instead of hundreds.
+        const CHUNK = 60
+        const chunks: string[][] = []
+        for (let i = 0; i < revs.length; i += CHUNK) chunks.push(revs.slice(i, i + CHUNK).map(r => r.id))
+        const details: { scores?: Record<string, Score[]>; templates?: Record<string, TemplateSection[]>; finalComments?: Record<string, FinalComment[]> }[] =
+          await Promise.all(chunks.map(ids =>
+            fetch(`/api/kpi/review-details?ids=${ids.join(",")}`)
+              .then(res => res.ok ? res.json() : {})
+              .catch(() => ({}))
+          ))
         const smap: Record<string, Score[]> = {}
-        scoreResults.forEach(({ id, data }) => { smap[id] = data })
-        setScores(smap)
         const tmap: Record<string, TemplateSection[]> = {}
-        tplResults.forEach(({ id, data }) => { tmap[id] = Array.isArray(data) ? data : [] })
-        setReviewTemplates(tmap)
         const fmap: Record<string, FinalComment[]> = {}
-        fcResults.forEach(({ id, data }) => { fmap[id] = Array.isArray(data) ? data : [] })
+        for (const r of revs) { smap[r.id] = []; tmap[r.id] = []; fmap[r.id] = [] }
+        for (const d of details) {
+          for (const [id, data] of Object.entries(d.scores ?? {})) smap[id] = Array.isArray(data) ? data : []
+          for (const [id, data] of Object.entries(d.templates ?? {})) tmap[id] = Array.isArray(data) ? data : []
+          for (const [id, data] of Object.entries(d.finalComments ?? {})) fmap[id] = Array.isArray(data) ? data : []
+        }
+        setScores(smap)
+        setReviewTemplates(tmap)
         setFinalComments(fmap)
       }
     } catch {

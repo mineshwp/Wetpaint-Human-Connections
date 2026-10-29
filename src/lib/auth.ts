@@ -12,13 +12,14 @@ import { resolveRole } from "./access-levels"
  */
 export async function getRealUserRole(
   supabase: SupabaseClient,
-  userId: string
+  userId: string,
+  /** The caller's already-fetched app_users row, to save a query. */
+  row?: { active_role: string | null; employee_id: string | null } | null
 ): Promise<UserRole | null> {
-  const { data } = await supabase
-    .from("app_users")
-    .select("active_role, employee_id")
-    .eq("id", userId)
-    .single()
+  const data =
+    row !== undefined
+      ? row
+      : (await supabase.from("app_users").select("active_role, employee_id").eq("id", userId).single()).data
   const stored = (data?.active_role as UserRole) ?? null
   if (stored === "hr" || stored === "applicant" || !stored) return stored
   return resolveRole(stored, data?.employee_id ? await getAccessLevel(data.employee_id) : null)
