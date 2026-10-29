@@ -64,6 +64,12 @@ export async function middleware(request: NextRequest) {
   }
 
   if (!user && !isPublic) {
+    // An API call with no session must fail as 401 JSON. Redirecting it to /login
+    // makes the browser re-send the PUT/POST there, which answers 405 and hides
+    // that the real problem is an expired session.
+    if (pathname.startsWith('/api/')) {
+      return NextResponse.json({ error: 'Session expired' }, { status: 401 })
+    }
     const url = request.nextUrl.clone()
     url.pathname = '/login'
     return NextResponse.redirect(url)

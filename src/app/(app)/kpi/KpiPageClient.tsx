@@ -1152,7 +1152,7 @@ function CreateReviewModal({ employees, currentPeriod, selectedYear, preselected
 /** Plain-language reason a save failed (network, signed out, or the server's message). */
 async function saveErrorReason(res: Response | null): Promise<string> {
   if (!res) return "can't reach the server, check your connection and try again."
-  if (res.status === 401) return "your session has expired, please refresh the page and sign in again."
+  if (res.status === 401) return "your session has expired. What you typed is still on screen: copy it, then refresh the page, sign in and save again."
   const data = await res.json().catch(() => null)
   return (typeof data?.error === "string" && data.error ? data.error : `error ${res.status}`) + (res.status >= 500 ? " — please try again." : "")
 }
@@ -2404,9 +2404,38 @@ function ReviewsToScoreView(props: SharedViewProps) {
   const { reviews, currentEmployeeId, selectedYear } = props
   const list = reviews.filter(r =>
     inYearOrOnboarding(r.period, selectedYear) && r.kpi_review_invitees?.some(i => i.invitee_id === currentEmployeeId))
-  return list.length === 0
-    ? <EmptyState text={`You haven't been asked to score any reviews in ${selectedYear}.`} />
-    : <ReviewCards {...props} list={list} mode="score" />
+  if (list.length === 0) return <EmptyState text={`You haven't been asked to score any reviews in ${selectedYear}.`} />
+
+  // One group per quarter (current quarter first, then newest to oldest), with
+  // onboarding Month reviews last; people A–Z inside each group.
+  const now = new Date()
+  const currentQuarter = now.getFullYear() === selectedYear ? Math.floor(now.getMonth() / 3) + 1 : null
+  const groups = new Map<string, { label: string; rank: number; reviews: Review[] }>()
+  for (const r of list) {
+    const q = isMonthPeriod(r.period) ? null : periodToQuarter(r.period)
+    const key = q ? `Q${q}` : "other"
+    const g = groups.get(key) ?? {
+      label: q ? `Q${q} ${selectedYear}` : "Onboarding",
+      rank: q ? (q === currentQuarter ? 100 : q) : -1,
+      reviews: [],
+    }
+    g.reviews.push(r)
+    groups.set(key, g)
+  }
+  const personName = (r: Review) => `${r.employee?.last_name ?? ""} ${r.employee?.first_name ?? ""}`.toLowerCase()
+  return (
+    <div className="space-y-8">
+      {[...groups.values()].sort((a, b) => b.rank - a.rank).map(g => (
+        <section key={g.label}>
+          <h3 className="mb-3 flex items-center gap-2 text-sm font-semibold">
+            {g.label}
+            <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground">{g.reviews.length}</span>
+          </h3>
+          <ReviewCards {...props} list={[...g.reviews].sort((a, b) => personName(a).localeCompare(personName(b)))} mode="score" />
+        </section>
+      ))}
+    </div>
+  )
 }
 
 type TeamMember = { id: string; first_name: string; last_name: string; job_title: string; profile_photo_url?: string | null; status?: string; department?: { name: string } | null }
