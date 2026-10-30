@@ -2,6 +2,7 @@ import { NextResponse } from "next/server"
 import { createClient } from "@supabase/supabase-js"
 import { sendWeeklyTrainingReminders } from "@/lib/training-reminders"
 import { sendDailyProfileDigest, sendWeeklyTrainingDigest } from "@/lib/hr-digests"
+import { flushVaultOutbox } from "@/lib/vault-sync"
 
 // Keep-alive endpoint hit by a Vercel Cron job (see vercel.json).
 // Runs a tiny query so Supabase registers activity and does not auto-pause
@@ -71,5 +72,13 @@ export async function GET(request: Request) {
     }
   }
 
-  return NextResponse.json({ ok: true, ts: new Date().toISOString(), training, profileDigest, trainingDigest })
+  // Retry any staff events Vault has not accepted yet (a removal must never be lost).
+  let vaultSync: { delivered: number; pending: number } | undefined
+  try {
+    vaultSync = await flushVaultOutbox(50)
+  } catch (e) {
+    console.error("[cron/keepalive] vault sync", e)
+  }
+
+  return NextResponse.json({ ok: true, ts: new Date().toISOString(), training, profileDigest, trainingDigest, vaultSync })
 }

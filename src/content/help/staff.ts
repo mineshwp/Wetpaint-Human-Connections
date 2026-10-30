@@ -112,7 +112,7 @@ export const staffGuide: HelpGuide = {
       id: "idle-logout",
       category: "getting-started",
       title: "Why did the app sign me out by itself?",
-      summary: "For safety, the app signs you out after 15 minutes of doing nothing.",
+      summary: "For safety, the app signs you out after 30 minutes of doing nothing.",
       steps: [
         "If you have not touched the mouse, keyboard or screen for a while, a box appears saying \"Still there?\". It gives you about a minute.",
         "Click Stay signed in to carry on working.",
@@ -719,7 +719,7 @@ export const staffGuide: HelpGuide = {
         "For KPI scores, remember to click Save on the row or the Save icon on the card.",
         "Try again. If it still fails, click Report an Issue and tell us what you were doing, with a screenshot.",
       ],
-      tips: ["The app signs you out after 15 minutes of no activity, which can stop a save."],
+      tips: ["The app signs you out after 30 minutes of no activity, which can stop a save."],
       keywords: ["failed to save", "error", "not saving", "network", "expired session", "lost my work"],
       related: ["idle-logout", "save-scores", "report-problem"],
     },
@@ -765,8 +765,8 @@ export const staffGuide: HelpGuide = {
       id: "faq-idle",
       category: "getting-started",
       question: "How long until the app signs me out?",
-      answer: "After 15 minutes of no activity. You get a \"Still there?\" warning about a minute before. Click Stay signed in to keep going.",
-      keywords: ["timeout", "log out", "inactive", "15 minutes"],
+      answer: "After 30 minutes of no activity. You get a \"Still there?\" warning about a minute before. Click Stay signed in to keep going.",
+      keywords: ["timeout", "log out", "inactive", "30 minutes"],
     },
     {
       id: "faq-phone",

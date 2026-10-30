@@ -7,6 +7,7 @@ import { EMPLOYEE_FULL_SELECT, mapEmployeeFull, employeeFieldAccess } from "@/li
 import type { EmployeeFull } from "@/lib/types"
 import { blockWhileImpersonating } from "@/lib/impersonation"
 import { changedProfileLabels, logStaffChange } from "@/lib/hr-digests"
+import { emitForEdit, snapshotEmployee } from "@/lib/vault-sync"
 
 export async function GET(
   _req: Request,
@@ -134,6 +135,9 @@ async function handlePATCH(
 
   updates.updated_at = new Date().toISOString()
 
+  // Status before the edit, so Vault can be told about removals, suspensions and returns (HR edits only).
+  const vaultBefore = isHR ? await snapshotEmployee(id) : null
+
   // Staff self-edits are reported to HR in the daily digest (field names only).
   const changedLabels = isHR ? [] : await changedProfileLabels(id, updates)
 
@@ -145,6 +149,9 @@ async function handlePATCH(
   }
 
   if (changedLabels.length > 0) await logStaffChange("profile", id, { fields: changedLabels })
+
+  // Tell Vault what changed (created/updated/removed/suspended/restored). Never blocks or fails the save.
+  if (isHR) await emitForEdit(id, vaultBefore, updates)
 
   // Archiving someone also disables their portal login (HR restores it from
   // the profile's Portal login card if they return). Never touches admins.

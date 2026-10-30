@@ -50,7 +50,7 @@ Use it to understand the intended UI patterns, component structure, and business
   per person per hour (`password_reset_requests`). Only HR admins can change their
   own password (menu item hidden + `/login/reset-password` redirects others).
 
-**Idle logout:** 15 minutes of inactivity signs the user out (1-minute warning). Browser: `IdleLogout` in `AppShell`; server: `src/middleware.ts` checks the `hc_last_active` cookie (refreshed by page loads and `POST /api/auth/touch`, not by other API calls) and rejects stale sessions. Constants in `src/lib/idle.ts`.
+**Idle logout:** 30 minutes of inactivity signs the user out (1-minute warning). Browser: `IdleLogout` in `AppShell`; server: `src/middleware.ts` checks the `hc_last_active` cookie (refreshed by page loads and `POST /api/auth/touch`, not by other API calls) and rejects stale sessions. Constants in `src/lib/idle.ts`.
 
 ### Database security (RLS)
 
@@ -226,6 +226,7 @@ GET    /api/kpi/template?period=Q2%202026          → one period's sections + i
 POST   /api/kpi/template/clone                      → copy a period's template structure into a new period (HR only)
 GET    /api/kpi/reviews                            → all reviews (HR) or own assignments (staff/invitee)
 POST   /api/kpi/reviews                            → create review (HR only)
+GET    /api/kpi/review-details?ids=a,b,…           → scores + template + final comments for MANY reviews in one call (the /kpi page uses this instead of 3 requests per review; same access rules as the per-review routes)
 GET    /api/kpi/reviews/[id]                       → single review with invitees
 PATCH  /api/kpi/reviews/[id]                       → update status (HR only)
 DELETE /api/kpi/reviews/[id]                       → delete review (HR only)
@@ -460,3 +461,16 @@ Reference pages to look at per feature:
 
 Use the reference for UI patterns, component layout, business logic, and field names.
 Adapt for production: remove `DemoShell`, replace mock data hooks (`useHRData`) with real Supabase queries, and enforce real auth in every API route.
+
+
+---
+
+## Vault sync (credentials system)
+
+HR changes are pushed to Vault so access follows HR. Code: `src/lib/vault-sync.ts` (wiring) and `src/lib/vault-sync-core.ts` (pure, testable).
+
+- **Triggers:** `POST /api/employees` (`employee.created`) and HR `PATCH /api/employees/[id]` (`employee.updated`, `.offboarded` when archived or terminated, `.suspended`, `.restored`).
+- **Payload:** id, name, email, job title, department name, status, archived flag, start date. Never ID numbers, banking, salary or personal details.
+- **Reliability:** every event is stored in `vault_sync_outbox` first and retried (1, 5, 15, 60 min, then hourly) until Vault returns 2xx. Retried after each new event and by the daily keep-alive cron. A removal cannot be lost.
+- **Config:** `VAULT_WEBHOOK_URL` and `VAULT_WEBHOOK_SECRET` (same value as `HC_WEBHOOK_SECRET` in Vault). Unset = nothing is sent. Apply `supabase/migrations/20261026_01_vault_sync_outbox.sql` first.
+- **Never** let Vault sync throw or slow an HR action: all calls are wrapped and run after the response.

@@ -2402,6 +2402,15 @@ function MyKpiView(props: SharedViewProps) {
 // Reviews to Score — every review the viewer was invited to score.
 function ReviewsToScoreView(props: SharedViewProps) {
   const { reviews, currentEmployeeId, selectedYear } = props
+  // All quarters start closed; click a heading to open it.
+  const [openGroups, setOpenGroups] = useState<Set<string>>(new Set())
+  const toggleGroup = (label: string) =>
+    setOpenGroups(prev => {
+      const next = new Set(prev)
+      if (next.has(label)) next.delete(label)
+      else next.add(label)
+      return next
+    })
   const list = reviews.filter(r =>
     inYearOrOnboarding(r.period, selectedYear) && r.kpi_review_invitees?.some(i => i.invitee_id === currentEmployeeId))
   if (list.length === 0) return <EmptyState text={`You haven't been asked to score any reviews in ${selectedYear}.`} />
@@ -2424,16 +2433,29 @@ function ReviewsToScoreView(props: SharedViewProps) {
   }
   const personName = (r: Review) => `${r.employee?.last_name ?? ""} ${r.employee?.first_name ?? ""}`.toLowerCase()
   return (
-    <div className="space-y-8">
-      {[...groups.values()].sort((a, b) => b.rank - a.rank).map(g => (
-        <section key={g.label}>
-          <h3 className="mb-3 flex items-center gap-2 text-sm font-semibold">
-            {g.label}
-            <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground">{g.reviews.length}</span>
-          </h3>
-          <ReviewCards {...props} list={[...g.reviews].sort((a, b) => personName(a).localeCompare(personName(b)))} mode="score" />
-        </section>
-      ))}
+    <div className="space-y-4">
+      {[...groups.values()].sort((a, b) => b.rank - a.rank).map(g => {
+        const isOpen = openGroups.has(g.label)
+        return (
+          <section key={g.label}>
+            <button
+              type="button"
+              onClick={() => toggleGroup(g.label)}
+              aria-expanded={isOpen}
+              className="flex w-full items-center gap-2 rounded-lg px-1 py-1.5 text-left text-sm font-semibold hover:bg-muted/50"
+            >
+              <ChevronDown size={14} className={cn("text-muted-foreground transition-transform", isOpen ? "" : "-rotate-90")} />
+              {g.label}
+              <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground">{g.reviews.length}</span>
+            </button>
+            {isOpen && (
+              <div className="mt-3">
+                <ReviewCards {...props} list={[...g.reviews].sort((a, b) => personName(a).localeCompare(personName(b)))} mode="score" />
+              </div>
+            )}
+          </section>
+        )
+      })}
     </div>
   )
 }

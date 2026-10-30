@@ -1348,7 +1348,7 @@ export const adminGuide: HelpGuide = {
       title: "Why was I signed out?",
       summary: "Understand the automatic sign-out.",
       steps: [
-        "The app signs you out after 15 minutes without activity.",
+        "The app signs you out after 30 minutes without activity.",
         "One minute before, a box says “Still there?” with a countdown.",
         "Click Stay signed in to carry on.",
         "If you were signed out, sign in again. Anything you had not saved is lost.",
@@ -1357,7 +1357,7 @@ export const adminGuide: HelpGuide = {
         "This protects staff records if you walk away from your screen.",
         "Save as you go, especially long KPI comments.",
       ],
-      keywords: ["signed out", "logged out", "timeout", "idle", "session expired", "15 minutes"],
+      keywords: ["signed out", "logged out", "timeout", "idle", "session expired", "30 minutes"],
       related: ["ts-save-failed"],
     },
     {
@@ -1503,7 +1503,7 @@ export const adminGuide: HelpGuide = {
       id: "faq-idle",
       category: "troubleshooting",
       question: "How long until the app signs me out?",
-      answer: "After 15 minutes of no activity, with a “Still there?” warning one minute before. Click Stay signed in to carry on.",
+      answer: "After 30 minutes of no activity, with a “Still there?” warning one minute before. Click Stay signed in to carry on.",
       keywords: ["timeout", "idle", "sign out"],
     },
     {

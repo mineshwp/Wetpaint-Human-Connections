@@ -7,7 +7,7 @@ const STORAGE_KEY = "hc_last_active"
 const EVENTS = ["mousemove", "mousedown", "keydown", "scroll", "touchstart", "click"] as const
 
 /**
- * Signs the user out after 15 minutes without activity, with a 1-minute warning.
+ * Signs the user out after 30 minutes without activity, with a 1-minute warning.
  * Activity is shared across tabs and pinged to the server (see middleware).
  * When the countdown ends the screen is covered straight away (nothing stays
  * readable) and the browser is sent to /login, even if the sign-out call is slow.

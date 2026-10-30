@@ -5,6 +5,7 @@ import { createAdminClient } from "@/lib/supabase/admin"
 import { getUserRole, getEmployeeIdForUser, getTeamScope, applyTeamScope } from "@/lib/auth"
 import type { Employee } from "@/lib/types"
 import { blockWhileImpersonating } from "@/lib/impersonation"
+import { emitVaultEvent } from "@/lib/vault-sync"
 
 export async function GET(req: Request) {
   const supabase = await createClient()
@@ -131,6 +132,9 @@ async function handlePOST(req: Request) {
     console.error("[POST /api/employees]", error)
     return NextResponse.json({ error: "Failed to create employee" }, { status: 500 })
   }
+
+  // Tell Vault a new staff member exists so their access can be set up (no-op until configured).
+  await emitVaultEvent("employee.created", data.id)
 
   return NextResponse.json({ id: data.id }, { status: 201 })
 }
