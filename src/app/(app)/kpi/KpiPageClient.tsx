@@ -2210,6 +2210,17 @@ function ReviewCards({ list, mode, scores, reviewTemplates, finalComments, curre
     if (next.has(id)) next.delete(id); else next.add(id)
     return next
   })
+  // Opening a review you were invited to (still pending) accepts the invitation.
+  const openCard = (id: string, inv?: { id: string; status: string }) => {
+    const opening = !openIds.has(id)
+    toggle(id)
+    if (opening && inv?.status === "pending") {
+      fetch(`/api/kpi/invitees/${inv.id}/respond`, {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ response: "accepted" }),
+      }).then(() => loadAll({ silent: true })).catch(() => {})
+    }
+  }
 
   return (
     <div className="space-y-4">
@@ -2232,7 +2243,8 @@ function ReviewCards({ list, mode, scores, reviewTemplates, finalComments, curre
           if (itemIds.length === 0) return { done: scored.size, total: scored.size || 1 }
           return { done: itemIds.filter(id => scored.has(id)).length, total: itemIds.length }
         })()
-        const inviteeActive = !!myInv && (myInv.status === "accepted" || myInv.status === "completed")
+        // A pending invite can open and score straight away: opening/scoring auto-accepts.
+        const inviteeActive = !!myInv && (myInv.status === "pending" || myInv.status === "accepted" || myInv.status === "completed")
         const showBody = mode === "score" ? inviteeActive : (published || mode === "mine" || mode === "team")
         // Only a reviewer on a draft (or HR) gets editable rows; null = view only.
         const editorId = mode === "score" && (!published || isHR) ? currentEmployeeId : null
@@ -2246,8 +2258,8 @@ function ReviewCards({ list, mode, scores, reviewTemplates, finalComments, curre
               role={showBody ? "button" : undefined}
               tabIndex={showBody ? 0 : undefined}
               aria-expanded={showBody ? isOpen : undefined}
-              onClick={showBody ? () => toggle(review.id) : undefined}
-              onKeyDown={showBody ? e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggle(review.id) } } : undefined}
+              onClick={showBody ? () => openCard(review.id, myInv) : undefined}
+              onKeyDown={showBody ? e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openCard(review.id, myInv) } } : undefined}
               className={cn("px-5 py-4 flex items-center justify-between gap-4", isOpen && "border-b border-border", showBody && "cursor-pointer select-none transition-colors", showBody && !isOpen && "hover:bg-muted/20")}
             >
               <div className="min-w-0">

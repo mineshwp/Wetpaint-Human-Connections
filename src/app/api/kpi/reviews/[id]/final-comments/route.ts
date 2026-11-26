@@ -68,12 +68,15 @@ async function handlePUT(
     }
     const { data: inv } = await supabase
       .from("kpi_review_invitees")
-      .select("id")
+      .select("id, status")
       .eq("review_id", reviewId)
       .eq("invitee_id", myEmployeeId)
-      .in("status", ["accepted", "completed"])
+      .in("status", ["pending", "accepted", "completed"])
       .single()
     if (!inv) return NextResponse.json({ error: "Forbidden" }, { status: 403 })
+    if (inv.status === "pending") {
+      await supabase.from("kpi_review_invitees").update({ status: "accepted" }).eq("id", inv.id)
+    }
     authorId = myEmployeeId // reviewers can only write their own
   }
 

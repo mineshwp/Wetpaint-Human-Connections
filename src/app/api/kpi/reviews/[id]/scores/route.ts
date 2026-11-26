@@ -83,15 +83,19 @@ async function handlePUT(
     if (isPublished(await getReviewStatus(supabase, reviewId))) {
       return NextResponse.json({ error: PUBLISHED_LOCK_MESSAGE }, { status: 403 })
     }
-    // Verify this person is an accepted invitee on this review
+    // Verify this person is an invitee on this review. A pending invite counts:
+    // scoring is treated as accepting (auto-accept). Declined stays blocked.
     const { data: inv } = await supabase
       .from("kpi_review_invitees")
-      .select("id")
+      .select("id, status")
       .eq("review_id", reviewId)
       .eq("invitee_id", myEmployeeId)
-      .in("status", ["accepted", "completed"])
+      .in("status", ["pending", "accepted", "completed"])
       .single()
     if (!inv) return NextResponse.json({ error: "Forbidden" }, { status: 403 })
+    if (inv.status === "pending") {
+      await supabase.from("kpi_review_invitees").update({ status: "accepted" }).eq("id", inv.id)
+    }
     scorerId = myEmployeeId
     reviewInviteeId = inv.id
   }
